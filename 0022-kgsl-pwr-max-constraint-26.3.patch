@@ -1,0 +1,98 @@
+--- a/src/freedreno/vulkan/tu_knl_kgsl.cc
++++ b/src/freedreno/vulkan/tu_knl_kgsl.cc
+@@ -19,6 +19,7 @@
+ #include "util/libsync.h"
+ #include "util/os_file.h"
+ #include "util/timespec.h"
++#include "util/u_atomic.h"
+ #include "util/u_debug.h"
+ #include "util/u_vector.h"
+ #include "vk_util.h"
+@@ -47,13 +48,41 @@
+    return ret;
+ }
+ 
++/* Jarvis/WN-Turnip perf patch: force max GPU clock via KGSL power
++ * constraint at context creation, re-asserted periodically. Ported from
++ * WinNative-Emu/Drivers patches/apply_perf_variant.py (BUILD_VARIANT "p":
++ * periodic refresh every 1000 submissions, no continuous/governor forcing).
++ * See TODO.md / memory for background -- untested for thermal behaviour
++ * on this specific device, watch for throttling.
++ */
++static int
++wnturnip_set_pwr_max_constraint(int fd, uint32_t context_id)
++{
++   struct kgsl_device_constraint_pwrlevel pwrlevel = {
++      .level = KGSL_CONSTRAINT_PWR_MAX,
++   };
++   struct kgsl_device_constraint constraint = {
++      .type = KGSL_CONSTRAINT_PWRLEVEL,
++      .context_id = context_id,
++      .data = (void *)&pwrlevel,
++      .size = sizeof(pwrlevel),
++   };
++   struct kgsl_device_getproperty prop = {
++      .type = KGSL_PROP_PWR_CONSTRAINT,
++      .value = (void *)&constraint,
++      .sizebytes = sizeof(constraint),
++   };
++
++   return safe_ioctl(fd, IOCTL_KGSL_SETPROPERTY, &prop);
++}
++
+ static int
+ kgsl_submitqueue_new(struct tu_device *dev, struct tu_queue *queue)
+ {
+    struct kgsl_drawctxt_create req = {
+       .flags = KGSL_CONTEXT_SAVE_GMEM |
+               KGSL_CONTEXT_NO_GMEM_ALLOC |
+-              KGSL_CONTEXT_PREAMBLE,
++              KGSL_CONTEXT_PREAMBLE | KGSL_CONTEXT_PWR_CONSTRAINT,
+    };
+ 
+    int ret = safe_ioctl(dev->physical_device->local_fd, IOCTL_KGSL_DRAWCTXT_CREATE, &req);
+@@ -62,6 +91,15 @@
+ 
+    queue->msm_queue_id = req.drawctxt_id;
+ 
++   /* Jarvis/WN-Turnip: request maximum GPU clock for this context. */
++   {
++      int pwr_ret = wnturnip_set_pwr_max_constraint(dev->physical_device->local_fd,
++                                               req.drawctxt_id);
++      if (pwr_ret)
++         mesa_logw("tu_knl_kgsl.cc: failed to set initial PWR_MAX constraint: %s",
++                   strerror(errno));
++   }
++
+    return 0;
+ }
+ 
+@@ -1662,7 +1700,7 @@
+ 
+    if (submit->bind_cmds.size == 0) {
+       struct kgsl_gpu_command req = {
+-         .flags = KGSL_CMDBATCH_SUBMIT_IB_LIST,
++         .flags = KGSL_CMDBATCH_SUBMIT_IB_LIST | KGSL_CMDBATCH_PWR_CONSTRAINT,
+          .cmdlist = reinterpret_cast<uintptr_t>(submit->commands.data),
+          .cmdsize = sizeof(struct kgsl_command_object),
+          .numcmds = util_dynarray_num_elements(&submit->commands,
+@@ -1691,6 +1729,19 @@
+          result = vk_device_set_lost(&queue->device->vk, "submit failed: %s\n", strerror(error));
+          goto fail_submit;
+       }
++
++      /* Jarvis/WN-Turnip: periodically re-assert PWR_MAX to prevent downclocking. */
++      static uint32_t pwr_refresh_counter = 0;
++      uint32_t pwr_count = p_atomic_inc_return(&pwr_refresh_counter);
++      if (pwr_count % 1000 == 0) {
++         int pwr_ret = wnturnip_set_pwr_max_constraint(
++               queue->device->physical_device->local_fd,
++               queue->msm_queue_id);
++         if (pwr_ret)
++            mesa_logw("tu_knl_kgsl.cc: PWR_MAX refresh failed at submission %u: %s",
++                      pwr_count, strerror(errno));
++      }
++
+       timestamp = req.timestamp;
+    } else {
+       /* kgsl doesn't support multiple bind commands at once */
