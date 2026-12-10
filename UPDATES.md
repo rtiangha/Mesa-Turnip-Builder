@@ -1,4 +1,4 @@
-**November 18, 2026**: Updated Mesa to v26.3.1
+**December 09, 2026**: Updated Mesa to v26.3.2
 
 1. Updated Android NDK to 30.0 Stable 
 2. Built using -O3
