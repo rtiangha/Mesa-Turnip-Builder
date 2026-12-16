@@ -249,7 +249,7 @@ for version in "${versions[@]}"; do
 	APPLY_POC_PATCH=1
 	APPLY_POWER_PATCH=1
         POC_PATCH_NAME="a6xx-gen4-storage-8bit-poc.patch"
-	POWER_PATCH_NAME="0022-kgsl-pwr-max-constraint-26.3.patch"
+	POWER_PATCH_NAME="0022-kgsl-pwr-max-constraint-armsx2.patch"
         # Bypass ccache for this build, same as HEAD-8BIT-POC: a stale
 	# ccache object for freedreno_dev_info.c.o once produced a
 	# byte-identical-to-stock "PoC" driver.
