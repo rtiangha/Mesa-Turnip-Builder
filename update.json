@@ -1,6 +1,6 @@
 {
-    "version": "v26.3.2",
-    "versionCode": 20261209,
-    "zipUrl": "https://github.com/rtiangha/Mesa-Turnip-Builder/releases/download/v2026.12.09/Turnip-26.3.2-MAGISK-KSU.zip",
+    "version": "v26.3.3",
+    "versionCode": 20261221,
+    "zipUrl": "https://github.com/rtiangha/Mesa-Turnip-Builder/releases/download/v2026.12.21/Turnip-26.3.3-MAGISK-KSU.zip",
     "changelog": "https://raw.githubusercontent.com/rtiangha/Mesa-Turnip-Builder/refs/heads/stable/UPDATES.md"
   }
