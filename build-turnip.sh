@@ -34,7 +34,7 @@ versions=(
     "26.0.8 8 20260527"
     "26.1.8 8 20260819"
     "26.2.8 8 20261125"
-    "26.3.2 2 20261209"
+    "26.3.3 3 20261221"
     "HEAD main $ISODATE"
     # Upstream Mesa main + the 8-bit SSBO proof-of-concept patch
     # (a6xx-gen4-storage-8bit-poc.patch in the repo root). Builds the
